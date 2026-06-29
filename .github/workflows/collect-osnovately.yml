@@ -1,0 +1,56 @@
+name: Collect Основатели comments
+
+# Pulls comments for the Основатели (@osnovately) channel into the write-once raw
+# store. raw data is persisted in a GitHub Actions cache between runs, so each run
+# resumes where the last left off. Run manually via "Run workflow", or on the daily
+# schedule. Widen clients/osnovately/config.json (max_videos / video_ids) to cover
+# more of the channel.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "0 5 * * *" # daily 05:00 UTC
+
+# Share one lock + one data cache with the publish workflow so they never
+# run at once and corrupt the accumulated raw store.
+concurrency:
+  group: osnovately-data
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SLUG: osnovately
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # Restore the growing data store (raw + classify cache + derived) from the
+      # most recent prior run. A unique key per run means we always save a fresh
+      # snapshot; restore-keys grabs the latest previous one to build on.
+      - name: Restore accumulated data
+        uses: actions/cache@v4
+        with:
+          path: data/osnovately
+          key: osnovately-data-${{ github.run_id }}
+          restore-keys: |
+            osnovately-data-
+
+      - name: Collect comments (write-once; resumes where it left off)
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python scripts/01_collect.py "$SLUG"
+
+      - name: Report raw size
+        run: |
+          echo "Videos collected so far: $(ls data/osnovately/raw 2>/dev/null | wc -l)"

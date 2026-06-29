@@ -1,0 +1,13 @@
+# Audience-Comment Analytics Dashboard — v1 (YouTube-only, static, scraper-free)
+# Pinned-ish ranges; all pure-Python or well-maintained wheels.
+
+requests>=2.31           # YouTube Data API v3 calls (no SDK, matches house style)
+python-dotenv>=1.0       # load .env (YOUTUBE_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY)
+anthropic>=0.40          # classification: Haiku 4.5 via Message Batches API + structured outputs
+google-genai>=0.3        # Gemini 2.5 Flash-Lite cross-check in validation
+vaderSentiment>=3.3      # lexicon sentiment baseline (validation only)
+scikit-learn>=1.4        # cohen_kappa_score, confusion matrix
+pandas>=2.1              # spot-check tabulation in validation/spotcheck.ipynb
+
+# NOTE: there is deliberately NO apify-client / scraper dependency in v1.
+# A scraper import here is a guardrail-metric failure (see PRD §Success metrics).

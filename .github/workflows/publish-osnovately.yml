@@ -1,0 +1,72 @@
+name: Publish Основатели dashboard
+
+# Classify everything collected so far, build the dashboard, and deploy it to the
+# osnovately-dashboard Vercel project (https://osnovately-dashboard.vercel.app).
+# Run this from the Actions tab once the collect workflow has pulled comments (or
+# any time you want to refresh the live dashboard from the current raw store).
+on:
+  workflow_dispatch:
+    inputs:
+      classify_limit:
+        description: "Classify only the first N comments (blank = everything collected)"
+        required: false
+        default: ""
+
+concurrency:
+  group: osnovately-data
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      SLUG: osnovately
+      # Non-secret Vercel identifiers for the osnovately-dashboard project.
+      VERCEL_ORG_ID: team_Zuu5QDFk4qpVSnxhqAxuYgqB
+      VERCEL_PROJECT_ID: prj_KeneL2fWvfgkHhJeMR5qW9lDkYVt
+      # Classify cost guard. Gemini Flash is cheap and the classify cache means you
+      # only pay once per comment, so this rarely trips.
+      CLASSIFY_COST_CEILING: "50"
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # Same shared cache as the collect workflow: brings in the raw store and the
+      # already-paid classifications, then saves the updated cache + derived back.
+      - name: Restore accumulated data
+        uses: actions/cache@v4
+        with:
+          path: data/osnovately
+          key: osnovately-data-${{ github.run_id }}
+          restore-keys: |
+            osnovately-data-
+
+      - name: Classify comments
+        env:
+          # Classifier is Gemini (config model_id = gemini-2.5-flash) — runners reach Google,
+          # not Anthropic. ANTHROPIC_API_KEY kept for the non-gemini fallback path.
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLASSIFY_LIMIT: ${{ inputs.classify_limit }}
+        run: python scripts/02_classify.py "$SLUG"
+
+      - name: Build dashboard
+        run: python scripts/04_build_data.py "$SLUG"
+
+      - name: Deploy to Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          mkdir -p _site
+          cp "dashboard/${SLUG}.html" _site/index.html
+          npx --yes vercel@latest deploy _site --prod --yes --token="$VERCEL_TOKEN"

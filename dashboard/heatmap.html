@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Most-Replayed Heatmap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<style>
+  :root{--ink:#16181d;--muted:#5b6675;--faint:#9aa4b2;--line:#e6e8ec;--bg:#fbfbfc;--accent:#3b5bdb}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-serif;-webkit-font-smoothing:antialiased}
+  .nav{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .nav-in{max-width:1180px;margin:0 auto;padding:14px 28px;display:flex;align-items:center;gap:16px}
+  .brand{font-weight:700;font-size:15px}
+  .nav a{margin-left:auto;color:var(--muted);text-decoration:none;font-size:13.5px;font-weight:500}
+  .nav a:hover{color:var(--ink)}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px}
+  .hero{padding:34px 0 18px}
+  .eyebrow{font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+  h1{font-family:'Source Serif 4',serif;font-weight:600;font-size:34px;line-height:1.1;margin:.3em 0 .25em}
+  .sub{color:var(--muted);font-size:15px;max-width:680px;line-height:1.5}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;margin:18px 0;box-shadow:0 1px 2px rgba(20,24,29,.03)}
+  .card h2{font-family:'Source Serif 4',serif;font-weight:600;font-size:20px;margin:0 0 4px}
+  .card .csub{color:var(--muted);font-size:13px;margin-bottom:16px}
+  .kpis{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 4px}
+  .kpi{flex:1;min-width:150px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff}
+  .kpi .n{font-size:26px;font-weight:700;font-family:'JetBrains Mono',monospace}
+  .kpi .l{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .row{display:flex;align-items:center;gap:10px;margin:3px 0}
+  .row .lab{width:300px;flex:none;font-size:12px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .lab .v{color:var(--faint);font-family:'JetBrains Mono',monospace;font-size:10.5px}
+  .strip{flex:1;height:16px;border-radius:3px;overflow:hidden}
+  .axis{display:flex;justify-content:space-between;color:var(--faint);font-size:10.5px;font-family:'JetBrains Mono',monospace;margin:8px 0 0 310px}
+  #tip{position:fixed;pointer-events:none;opacity:0;background:#16181d;color:#fff;padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.4;max-width:280px;z-index:50;transition:opacity .1s}
+  #tip b{color:#ffd9a8}
+  .moments{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+  .mom{border:1px solid var(--line);border-radius:10px;padding:12px 14px;text-decoration:none;color:inherit;display:block;background:#fff}
+  .mom:hover{border-color:var(--accent);background:#f7f9ff}
+  .mom .t{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);font-weight:600}
+  .mom .ti{font-size:12.5px;color:var(--ink);margin-top:3px;line-height:1.35;max-height:3.4em;overflow:hidden}
+  .legend{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-top:10px}
+  .legbar{height:10px;width:140px;border-radius:3px;background:linear-gradient(90deg,#fff,#fed976,#fd8d3c,#e31a1c,#800026)}
+  .note{color:var(--faint);font-size:11.5px;margin-top:8px;line-height:1.5}
+  footer{color:var(--faint);font-size:12px;padding:30px 0 50px;text-align:center}
+</style>
+</head>
+<body>
+<nav class="nav"><div class="nav-in"><span class="brand" id="brand">Most-Replayed Heatmap</span>
+  <a id="backLink" href="https://face-studio-dashboard.vercel.app/">← Comments dashboard</a></div></nav>
+<div class="wrap" id="app"></div>
+<div id="tip"></div>
+<script>
+const DATA = /*HEATMAP_DATA*/ null;
+
+const fmtViews = n => n>=1e6 ? (n/1e6).toFixed(1)+'M' : n>=1e3 ? Math.round(n/1e3)+'K' : (n||0);
+const mmss = s => `${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')}`;
+const heat = d3.scaleSequential(d3.interpolateInferno).domain([0,1]); // 0=cool .. 1=hot
+// use a white->warm ramp that reads on a light page
+const ramp = t => d3.interpolateYlOrRd(0.04 + 0.96*Math.max(0,Math.min(1,t)));
+
+const tip = document.getElementById('tip');
+function showTip(html,x,y){ tip.innerHTML=html; tip.style.opacity=1; tip.style.left=Math.min(x+14,window.innerWidth-300)+'px'; tip.style.top=(y+14)+'px'; }
+function hideTip(){ tip.style.opacity=0; }
+
+function stripCanvas(cells, w, h){
+  const c=document.createElement('canvas'); const dpr=window.devicePixelRatio||1;
+  c.width=w*dpr; c.height=h*dpr; c.style.width=w+'px'; c.style.height=h+'px';
+  const ctx=c.getContext('2d'); ctx.scale(dpr,dpr);
+  const cw=w/cells.length;
+  cells.forEach((v,i)=>{ ctx.fillStyle=ramp(v); ctx.fillRect(i*cw,0,Math.ceil(cw)+0.5,h); });
+  return c;
+}
+
+function render(){
+  const app=d3.select('#app');
+  const d=DATA;
+  document.getElementById('brand').textContent = d.display_name+' — Most-Replayed Heatmap';
+
+  // Hero
+  app.append('div').attr('class','hero').html(
+    `<div class="eyebrow">07 · Retention</div>
+     <h1>Where ${d.n_videos} videos get re-watched</h1>
+     <p class="sub">Each row is one long video; colour is YouTube's replay intensity along the video's timeline (left = start, right = end). Hot bands are the moments the audience rewinds to. Click any band to open that exact moment on YouTube.</p>`);
+
+  // KPIs
+  const t=d.peak_thirds||{intro:0,middle:0,payoff:0};
+  const tot=Math.max(1,(t.intro+t.middle+t.payoff));
+  const kp=app.append('div').attr('class','kpis');
+  [['n',d.n_videos,'Videos with replay data'],
+   ['',Math.round(100*t.intro/tot)+'%','Peak in first third'],
+   ['',Math.round(100*t.middle/tot)+'%','Peak in middle third'],
+   ['',Math.round(100*t.payoff/tot)+'%','Peak in final third']
+  ].forEach(([_,n,l])=>kp.append('div').attr('class','kpi').html(`<div class="n">${n}</div><div class="l">${l}</div>`));
+
+  // Channel signature (average curve)
+  const sig=app.append('div').attr('class','card');
+  sig.append('h2').text('Channel replay signature');
+  sig.append('div').attr('class','csub').text('Average replay intensity across every video, normalised to 0–100% of runtime. Reveals the structural shape — where attention spikes regardless of topic.');
+  const sigBox=sig.append('div').style('margin-left','0');
+  const W=Math.min(900, app.node().clientWidth-44);
+  const c=stripCanvas(d.signature, W, 34); c.style.borderRadius='5px'; sigBox.node().appendChild(c);
+  sig.append('div').attr('class','axis').style('margin-left','0').style('width',W+'px')
+     .html('<span>0% (start)</span><span>25%</span><span>50%</span><span>75%</span><span>100% (end)</span>');
+  sig.append('div').attr('class','legend').html('<span>cooler</span><span class="legbar"></span><span>most replayed</span>');
+
+  // Per-video heatmap
+  const grid=app.append('div').attr('class','card');
+  grid.append('h2').text('Every video, by views');
+  grid.append('div').attr('class','csub').text('Sorted by views. Hover for the moment + intensity; click a hot band to jump to it on YouTube.');
+  const SW=Math.max(360, Math.min(820, app.node().clientWidth-360));
+  d.videos.forEach(v=>{
+    const row=grid.append('div').attr('class','row');
+    row.append('div').attr('class','lab').html(`${v.title||v.video_id} <span class="v">· ${fmtViews(v.views)}</span>`);
+    const sd=row.append('div').attr('class','strip').style('flex','none').style('width',SW+'px');
+    const cv=stripCanvas(v.cells, SW, 16); sd.node().appendChild(cv);
+    const cw=SW/v.cells.length;
+    cv.style.cursor='pointer';
+    cv.addEventListener('mousemove',ev=>{
+      const rect=cv.getBoundingClientRect(); const i=Math.max(0,Math.min(v.cells.length-1,Math.floor((ev.clientX-rect.left)/cw)));
+      const sec=Math.round((i/v.cells.length)*v.span_s);
+      showTip(`<b>${v.title||v.video_id}</b><br>${mmss(sec)} · intensity ${(v.cells[i]*100).toFixed(0)}%`,ev.clientX,ev.clientY);
+    });
+    cv.addEventListener('mouseleave',hideTip);
+    cv.addEventListener('click',ev=>{
+      const rect=cv.getBoundingClientRect(); const i=Math.floor((ev.clientX-rect.left)/cw);
+      const sec=Math.round((i/v.cells.length)*v.span_s);
+      window.open(`https://www.youtube.com/watch?v=${v.video_id}&t=${sec}s`,'_blank');
+    });
+  });
+  grid.append('div').attr('class','axis').style('margin-left','310px').style('width',SW+'px')
+     .html('<span>start</span><span>25%</span><span>50%</span><span>75%</span><span>end</span>');
+
+  // Top moments
+  const mom=app.append('div').attr('class','card');
+  mom.append('h2').text('Top replayed moments');
+  mom.append('div').attr('class','csub').text('The single hottest moment in each of the most-viewed videos. Click to watch it.');
+  const grid2=mom.append('div').attr('class','moments');
+  d.videos.slice(0,18).forEach(v=>{
+    grid2.append('a').attr('class','mom').attr('href',`https://www.youtube.com/watch?v=${v.video_id}&t=${v.peak_t}s`).attr('target','_blank')
+      .html(`<div class="t">▶ ${v.peak_label}</div><div class="ti">${v.title||v.video_id}</div>`);
+  });
+
+  app.append('div').attr('class','note').text('Replay data is read from each public watch page (YouTube does not provide it via the official API). Only long videos have a most-replayed curve; Shorts are excluded.');
+  app.append('footer').text(`${d.display_name} · most-replayed heatmap · ${d.n_videos} videos`);
+}
+if(DATA && DATA.videos) render(); else document.getElementById('app').innerHTML='<p style="padding:40px;color:#9aa4b2">No heatmap data baked in.</p>';
+</script>
+</body>
+</html>

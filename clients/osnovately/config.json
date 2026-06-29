@@ -1,0 +1,44 @@
+{
+  "slug": "osnovately",
+  "display_name": "Основатели",
+  "niche": "Russian-language founder/business interview podcast — hosts interview founders of large Russian businesses (entrepreneurship, startups, building business in Russia)",
+  "language_hint": "ru",
+  "youtube": {
+    "channel_id": "UCLHUstZMFFBSs5_2Uouvadg",
+    "channel_handle": "@osnovately",
+    "video_ids": [],
+    "_comment": "Empty video_ids -> 01_collect pulls the most recent collect.max_videos uploads. Channel has ~1,902 videos / 278k subs (resolved 2026-06-24). Host: Денис Кутергин & Эдуард Гуринович. Set explicit ids later (e.g. past-year window) like the other clients."
+  },
+  "collect": {
+    "max_videos": 30,
+    "max_comments_preflight": 100,
+    "max_comments_full": 200,
+    "order": "relevance",
+    "_comment": "Start with the 30 most recent uploads, 200 top comments each. Widen later."
+  },
+  "classify": {
+    "prompt_version": "classify_business_v1",
+    "model_id": "gemini-2.5-flash",
+    "_comment": "v1 STARTER taxonomy for an interview/business podcast — refine after a discovery pass on real comments (sample ~100, adjust enum). Gemini Flash classifier; chat-classify (07-10) is the API-free fallback."
+  },
+  "dashboard": {
+    "subject_axis_label": "Sentiment toward the featured guest",
+    "subject_axis_label_ru": "Отношение к гостю выпуска",
+    "hero_chart": "audience_asks_trust_panel",
+    "ask_tags": [
+      "question_or_request",
+      "guest_request",
+      "topic_request"
+    ],
+    "trust_tags": [
+      "agreement_or_insight",
+      "disagreement_or_skepticism",
+      "host_feedback",
+      "guest_feedback"
+    ],
+    "monetization_tags": [],
+    "question_subtype_tag": "question_or_request",
+    "body_subtype_tag": "",
+    "_comment": "axis-2 = how the audience feels about the featured guest/business. ask_tags = demand signals (questions, guest/topic requests). trust_tags = engagement/credibility signals. monetization not used for this channel. body_subtype_tag empty -> no body sub-groups (face-studio-specific). Refine all of this after seeing real Основатели comments."
+  }
+}

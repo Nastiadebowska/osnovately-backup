@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Audience Comment Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400;1,8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#ffffff; --surface:#ffffff; --surface-2:#f5f6f8;
+    --ink:#0b0d12; --muted:#697586; --faint:#9aa3b2;
+    --positive:#12996b; --negative:#dc3b28; --neutral:#8a93a0; --accent:#1a56ff;
+    --line:#e7e9ee; --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+  .mono{font-family:'JetBrains Mono',monospace}
+  em.s{font-family:'Source Serif 4',Georgia,serif;font-style:italic;font-weight:600;color:var(--accent)}
+
+  /* top nav */
+  .nav{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.86);
+    backdrop-filter:saturate(180%) blur(10px);border-bottom:1px solid var(--line)}
+  .nav-in{max-width:1180px;margin:0 auto;padding:14px 28px;display:flex;align-items:center;gap:18px}
+  .brand{display:flex;align-items:center;gap:11px;flex:none}
+  .dot{width:26px;height:26px;border-radius:50%;
+    background:conic-gradient(from 210deg,#1a56ff,#12996b,#e8b339,#dc3b28,#1a56ff)}
+  .brand b{font-size:14.5px;font-weight:700;letter-spacing:-.01em;line-height:1.1}
+  .brand span{display:block;font-size:11.5px;color:var(--muted);font-weight:500}
+  .nav-links{display:flex;gap:22px;margin-left:auto;align-items:center}
+  .nav-links a{color:var(--muted);text-decoration:none;font-size:13.5px;font-weight:500}
+  .nav-links a:hover{color:var(--ink)}
+  .nav-ver{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--faint);
+    padding-left:18px;border-left:1px solid var(--line)}
+  /* EN/RU language switcher */
+  .lang{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+  .lang button{font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:600;
+    padding:5px 10px;border:none;background:var(--surface);color:var(--muted);cursor:pointer;
+    transition:background .15s,color .15s}
+  .lang button.on{background:var(--ink);color:#fff}
+  .lang button:not(.on):hover{color:var(--ink);background:var(--surface-2)}
+  @media(max-width:820px){.nav-links a{display:none}}
+
+  .wrap{max-width:1180px;margin:0 auto;padding:64px 28px 96px}
+
+  /* hero */
+  header.hero{margin-bottom:8px}
+  .eyebrow{display:flex;align-items:center;gap:9px;font-family:'JetBrains Mono',monospace;
+    font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-bottom:22px}
+  .eyebrow::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--accent)}
+  h1{font-weight:800;font-size:clamp(40px,6.2vw,76px);line-height:.98;
+    letter-spacing:-.03em;margin:0 0 24px;max-width:16ch}
+  .sub{color:var(--muted);font-size:18px;max-width:660px;line-height:1.5}
+  .sub b{color:var(--ink);font-weight:600}
+
+  /* KPI strip */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;
+    margin:54px 0 0;border-top:1px solid var(--line);padding-top:30px}
+  .kpi .n{font-size:clamp(34px,4vw,46px);font-weight:800;letter-spacing:-.03em;line-height:1}
+  .kpi .l{color:var(--muted);font-size:12px;margin-top:10px;text-transform:uppercase;
+    letter-spacing:.06em;font-weight:600;line-height:1.3;max-width:15ch}
+  .kpi.pos .n{color:var(--positive)} .kpi.neg .n{color:var(--negative)} .kpi.acc .n{color:var(--accent)}
+
+  /* sections */
+  section{margin-top:84px;scroll-margin-top:84px}
+  .sec-head{margin-bottom:26px;max-width:720px}
+  .sec-head .tag{font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--faint);margin-bottom:10px}
+  .sec-head h2{font-size:30px;margin:0 0 8px;font-weight:700;letter-spacing:-.02em}
+  .sec-head .hint{color:var(--muted);font-size:15px}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:820px){.grid2{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px}
+  .card h3{margin:0 0 3px;font-size:15px;font-weight:700}
+  .card .csub{color:var(--muted);font-size:13px;margin-bottom:18px}
+  .chart-box{position:relative;height:240px}
+
+  /* clickable sentiment legend */
+  .leg{margin-top:18px;border-top:1px solid var(--line);padding-top:6px}
+  .leg-row{display:flex;align-items:center;gap:12px;padding:11px 8px;margin:0 -8px;border-radius:9px;
+    cursor:pointer;transition:background .15s}
+  .leg-row:hover{background:var(--surface-2)}
+  .leg-row .swatch{width:11px;height:11px;border-radius:3px;flex:none}
+  .leg-row .lab{font-size:14px;font-weight:600;text-transform:capitalize}
+  .leg-row .ct{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--muted)}
+  .leg-row .go{color:var(--faint);font-size:15px;transition:transform .15s,color .15s}
+  .leg-row:hover .go{transform:translateX(3px);color:var(--accent)}
+
+  /* bars (clickable) */
+  .bar-row{display:flex;align-items:center;gap:14px;padding:8px;margin:0 -8px;border-radius:9px;
+    cursor:pointer;transition:background .15s}
+  .bar-row:hover{background:var(--surface-2)}
+  .bar-label{width:200px;font-size:13.5px;color:var(--ink);text-align:right;flex:none;
+    text-transform:capitalize;font-weight:500}
+  .bar-track{flex:1;background:var(--surface-2);border-radius:6px;height:20px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:6px;background:var(--accent);
+    transition:width .9s cubic-bezier(.2,.7,.2,1)}
+  .bar-val{width:78px;font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--muted);flex:none}
+
+  /* presenter cards */
+  .char-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px}
+  .char-top h3{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:0}
+  .char-meta{font-size:12.5px;color:var(--muted);flex:none}
+  .char-stats{display:flex;gap:32px;margin:16px 0;border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line);padding:16px 0}
+  .cs-n{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1}
+  .cs-n.pos{color:var(--positive)} .cs-n.neg{color:var(--negative)}
+  .cs-l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:5px;font-weight:600}
+  .char-themes{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px;min-height:22px}
+  .char-themes .pill{cursor:pointer}
+  .char-themes .pill:hover{border-color:var(--accent);color:var(--accent)}
+  .char-btn{width:100%;padding:12px;border:1px solid var(--ink);background:var(--ink);color:#fff;
+    border-radius:10px;font-size:13.5px;font-weight:600;cursor:pointer;transition:opacity .15s;font-family:inherit}
+  .char-btn:hover{opacity:.85}
+
+  /* pills */
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;
+    font-family:'JetBrains Mono',monospace;letter-spacing:.01em;border:1px solid var(--line);text-transform:capitalize}
+  .pill.positive{color:var(--positive);border-color:#bfe7d6;background:#f0faf6}
+  .pill.negative{color:var(--negative);border-color:#f5cabf;background:#fdf1ef}
+  .pill.neutral{color:var(--neutral)}
+  .pill.mixed{color:var(--accent);border-color:#c3d4ff;background:#eff4ff}
+  .pill.high{color:#b42318;background:#fef0ef;border-color:#f5cabf}
+  .pill.medium{color:#9a6a00;background:#fdf6e7;border-color:#f0dfb0}
+  .pill.low{color:var(--muted)}
+  .pill.doom{color:var(--negative);border-color:#f5cabf;background:#fdf1ef}
+  .pill.hopeful{color:var(--positive);border-color:#bfe7d6;background:#f0faf6}
+  /* videos-analysed table */
+  .vtbl{width:100%;border-collapse:collapse;font-size:13.5px}
+  .vtbl th{text-align:left;font-size:11px;font-weight:600;color:var(--faint);text-transform:uppercase;
+    letter-spacing:.04em;padding:0 12px 9px;border-bottom:1px solid var(--line)}
+  .vtbl th.num,.vtbl td.num{text-align:right;font-family:'JetBrains Mono',monospace}
+  .vtbl tbody tr{cursor:pointer;border-bottom:1px solid #f1f2f5}
+  .vtbl tbody tr:hover{background:#f7f8fa}
+  .vtbl td{padding:11px 12px;vertical-align:middle}
+  .vtbl td.vtitle{color:var(--ink);font-weight:500;line-height:1.35}
+  .vtbl .vidx{color:var(--faint);font-family:'JetBrains Mono',monospace;font-size:11.5px;padding-right:4px}
+  .vbadge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;
+    font-family:'JetBrains Mono',monospace;letter-spacing:.02em;border:1px solid var(--line)}
+  .vbadge.long{color:var(--accent);border-color:#c3d4ff;background:#eff4ff}
+  .vbadge.short{color:#9a6a00;border-color:#f0dfb0;background:#fdf6e7}
+  @media(max-width:720px){.vtbl .hidesm{display:none}}
+  /* collapsible drops (hide long lists) */
+  .drop-h{display:flex;align-items:center;gap:10px;width:100%;cursor:pointer;
+    background:#f7f8fa;border:1px solid var(--line);border-radius:10px;padding:12px 16px;
+    font-family:'Inter',sans-serif;font-size:14px;font-weight:600;color:var(--ink);text-align:left}
+  .drop-h:hover{background:#f1f2f5}
+  .drop-h .drop-chev{margin-left:auto;transition:transform .2s;color:var(--muted);font-size:12px}
+  .drop-h[aria-expanded="true"] .drop-chev{transform:rotate(180deg)}
+  .drop-h .drop-count{color:var(--muted);font-weight:500}
+  .drop-b{display:none;margin-top:14px}
+  .drop-b.open{display:block}
+  /* most-replayed heatmap */
+  .hm-row{display:flex;align-items:center;gap:10px;margin:3px 0}
+  .hm-row .hm-lab{width:280px;flex:none;font-size:12px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hm-row .hm-lab .v{color:var(--faint);font-family:'JetBrains Mono',monospace;font-size:10.5px}
+  .hm-strip{flex:none;height:15px;border-radius:3px;overflow:hidden;cursor:pointer}
+  .hm-axis{display:flex;justify-content:space-between;color:var(--faint);font-size:10.5px;font-family:'JetBrains Mono',monospace;margin-top:6px}
+  .hm-legbar{height:10px;width:130px;border-radius:3px;background:linear-gradient(90deg,#fff,#fed976,#fd8d3c,#e31a1c,#800026);display:inline-block;vertical-align:middle}
+  .hm-moments{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:9px}
+  .hm-mom{border:1px solid var(--line);border-radius:10px;padding:11px 13px;text-decoration:none;color:inherit;background:#fff;display:block}
+  .hm-mom:hover{border-color:var(--accent);background:#f7f9ff}
+  .hm-mom .t{font-family:'JetBrains Mono',monospace;font-size:12px;color:#e31a1c;font-weight:600}
+  .hm-mom .ti{font-size:12.5px;margin-top:3px;line-height:1.35;max-height:3.4em;overflow:hidden}
+  .hm-grid-collapsed .hm-row.hm-extra{display:none}
+  .hm-more{margin-top:14px;cursor:pointer;background:#f7f8fa;border:1px solid var(--line);border-radius:9px;
+    padding:9px 15px;font-family:'Inter',sans-serif;font-size:13px;font-weight:600;color:var(--accent)}
+  .hm-more:hover{background:#eef1ff}
+  .pill.econ{color:#9a6a00;border-color:#f0dfb0;background:#fdf6e7}
+
+  /* mini stacked sentiment bars (per presenter, two axes) */
+  .mini{margin:14px 0}
+  .mini .ml{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;
+    font-weight:700;margin-bottom:7px}
+  .mini .track{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--surface-2)}
+  .mini .seg{height:100%;transition:width .9s cubic-bezier(.2,.7,.2,1)}
+  .mini .keys{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+  .mini .key{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+  .mini .key i{width:9px;height:9px;border-radius:2px;display:inline-block}
+
+  /* explorer */
+  .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+  .chip{cursor:pointer;padding:7px 14px;border-radius:999px;border:1px solid var(--line);
+    background:var(--surface);color:var(--muted);font-size:12.5px;font-weight:500;user-select:none;
+    transition:all .15s;text-transform:capitalize}
+  .chip:hover{border-color:var(--accent);color:var(--ink)}
+  .chip.active{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600}
+  .clist{display:flex;flex-direction:column;gap:10px}
+  .crow{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:15px 17px;cursor:pointer;
+    transition:border-color .15s,box-shadow .15s,transform .15s}
+  .crow:hover{border-color:var(--accent);box-shadow:0 2px 14px rgba(16,24,40,.06);transform:translateY(-1px)}
+  .crow .meta{display:flex;gap:7px;align-items:center;margin-bottom:9px;flex-wrap:wrap}
+  .crow .txt{font-size:14.5px;color:var(--ink);line-height:1.5}
+  .crow .likes{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted)}
+
+  /* drawer (examples panel) */
+  .scrim{position:fixed;inset:0;background:rgba(11,13,18,.32);opacity:0;pointer-events:none;
+    transition:opacity .25s;z-index:40}
+  .scrim.open{opacity:1;pointer-events:auto}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:min(520px,94vw);background:var(--surface);
+    border-left:1px solid var(--line);transform:translateX(100%);box-shadow:-12px 0 40px rgba(16,24,40,.10);
+    transition:transform .3s cubic-bezier(.2,.7,.2,1);z-index:50;display:flex;flex-direction:column}
+  .drawer.open{transform:translateX(0)}
+  .d-head{padding:26px 28px 18px;border-bottom:1px solid var(--line);position:relative}
+  .d-eye{font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--accent);margin-bottom:9px}
+  .d-title{font-size:22px;font-weight:700;margin:0;letter-spacing:-.02em}
+  .d-sub{color:var(--muted);font-size:13px;margin-top:6px}
+  .d-close{position:absolute;top:20px;right:22px;cursor:pointer;color:var(--muted);
+    font-size:26px;line-height:1;border:none;background:none}
+  .d-close:hover{color:var(--ink)}
+  .d-list{padding:18px 28px 40px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+  .d-card{border:1px solid var(--line);border-radius:11px;padding:15px 16px;background:var(--surface)}
+  .d-card .meta{display:flex;gap:7px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+  .d-card .qtxt{font-size:14.5px;line-height:1.55;color:var(--ink)}
+  .d-card .foot{margin-top:10px;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--faint);
+    display:flex;gap:14px}
+
+  .reveal{opacity:0;transform:translateY(20px)}
+  .reveal.in{opacity:1;transform:none;transition:opacity .6s,transform .6s}
+  footer{margin-top:90px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:22px}
+  .empty{padding:50px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-in">
+    <div class="brand"><div class="dot"></div>
+      <div><b id="brandName">Audience analysis</b><span id="brandSub">Comment intelligence</span></div></div>
+    <div class="nav-links">
+      <a href="#mood" id="navMood">The mood</a>
+      <a href="#asks" id="navAsks">Audience asks</a>
+      <a href="#detail" id="navDetail">What they ask</a>
+      <a href="#monet" id="navMonet">Paid product</a>
+      <a href="#presenters" id="navPresenters">By presenter</a>
+      <a href="#surface" id="navSurface">Video vs Shorts</a>
+      <a href="#videos" id="navVideos">Videos analysed</a>
+      <a href="#themes" id="navThemes">Themes</a>
+      <a href="#explore" id="navExplore">Read comments</a>
+      <a href="#heatmap" id="navHeatmap">Most-replayed</a>
+      <div class="lang" id="langSwitch">
+        <button data-lang="en" id="langEn">EN</button>
+        <button data-lang="ru" id="langRu">RU</button>
+      </div>
+      <span class="nav-ver" id="navVer">v1</span>
+    </div>
+  </div>
+</nav>
+
+<style>
+/* ── VOXEL look: bold violet headers, dotted paper, mono labels, yellow chips ── */
+body{background:#efeee8;background-image:radial-gradient(#d6d5cd 1.1px,transparent 1.1px);background-size:22px 22px}
+#prd{max-width:1120px;margin:0 auto;padding:34px 20px 6px;color:#0b0b12;font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+#prd .syslabel{font-family:'Space Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.14em;font-size:12px;font-weight:700}
+#prd .syslabel .v{color:#4b2fe6}
+#prd .scale{font-family:'Space Mono',ui-monospace,monospace;color:#7a796f;font-size:11px;letter-spacing:.04em;margin:8px 0 22px;text-transform:uppercase}
+#prd .pcard{position:relative;background:#fff;border:2px solid #0b0b12;border-radius:6px;padding:22px 24px;margin:0 0 22px;box-shadow:7px 7px 0 #4b2fe6}
+#prd .chip{display:inline-block;background:#fbd13d;border:2px solid #0b0b12;border-radius:4px;font-family:'Space Mono',ui-monospace,monospace;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:12px;padding:5px 10px;margin-bottom:14px}
+#prd h2.pblk{font-family:'Space Mono',ui-monospace,monospace;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#7a796f;margin:0 0 16px;font-weight:700}
+#prd .big{font-family:'Archivo Black','Inter',sans-serif;font-size:54px;line-height:.95;color:#4b2fe6;letter-spacing:-.01em}
+#prd .big.ink{color:#0b0b12}
+#prd .sub{color:#5b5a52;font-size:14px;margin-top:8px}
+#prd .row{display:flex;flex-wrap:wrap;gap:26px}
+#prd .kpi{flex:1 1 190px}
+#prd .i{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:2px solid #0b0b12;color:#0b0b12;font-family:'Space Mono',ui-monospace,monospace;font-size:11px;font-weight:700;cursor:pointer;margin-left:8px;vertical-align:middle;user-select:none}
+#prd .note{display:none;margin-top:12px;padding:12px 14px;background:#f3f2ec;border:1px solid #d6d5cd;border-radius:6px;color:#3c3b35;font-size:13px;line-height:1.55;font-weight:400;letter-spacing:normal;text-transform:none;font-family:'Inter',sans-serif}
+#prd .note.open{display:block}
+#prd .bars{display:flex;align-items:flex-end;gap:5px;height:64px;margin-top:14px}
+#prd .bars .b{flex:1;background:#4b2fe6;border:1px solid #0b0b12;border-bottom:none;border-radius:2px 2px 0 0;min-height:3px}
+#prd .feed .q{border-left:4px solid #4b2fe6;padding:7px 0 7px 14px;margin:10px 0;color:#222;font-size:14px;line-height:1.55}
+#prd .feed .q .m{font-family:'Space Mono',ui-monospace,monospace;color:#9a998f;font-size:12px;margin-left:8px}
+#prd .hero{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #ece9df;font-size:14px}
+#prd .hero b{color:#4b2fe6;font-family:'Space Mono',ui-monospace,monospace}
+#prd .pill{display:inline-block;background:#fff;border:2px solid #0b0b12;border-radius:20px;padding:3px 11px;margin:5px 5px 0 0;font-family:'Space Mono',ui-monospace,monospace;font-size:12px;color:#0b0b12}
+</style>
+<section id="prd"></section>
+
+<div class="wrap" id="app"></div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer">
+  <div class="d-head">
+    <button class="d-close" id="drawerClose">&times;</button>
+    <div class="d-eye" id="dEye">Examples</div>
+    <h2 class="d-title" id="dTitle"></h2>
+    <div class="d-sub" id="dSub"></div>
+  </div>
+  <div class="d-list" id="dList"></div>
+</aside>
+
+<script>
+const DATA = /*DATA_PLACEHOLDER*/ null;
+const HEATMAP = /*HEATMAP_PLACEHOLDER*/ null;  // most-replayed data (12_build_heatmap), optional
+
+// Creator-axis colours (how they feel about the channel/host)
+const C = {positive:'#12996b',neutral:'#8a93a0',negative:'#dc3b28',mixed:'#1a56ff',accent:'#1a56ff',muted:'#697586'};
+// Subject-axis colours. The subject is channel-specific (the economy for a finance channel,
+// the viewer's own ageing/looks for a beauty channel) — config supplies its title; the moods
+// themselves are the universal polarity set.
+const SUBJ_COLOR = {negative:'#dc3b28',neutral:'#8a93a0',positive:'#12996b','not-expressed':'#d4d9e0'};
+// Subject moods reuse the standard positive/negative/neutral pill classes; absence is muted.
+const SUBJ_PILL = {negative:'negative',positive:'positive',neutral:'neutral','not-expressed':'low'};
+
+// ── i18n ──────────────────────────────────────────────────────────────────────
+// The dashboard CHROME (labels, headings, buttons) switches between English and Russian.
+// The comments themselves are NEVER translated — they are the raw audience voice, shown verbatim.
+// Anything channel-specific (the subject-axis title) comes from the config in both languages.
+const I18N = {
+  en: {
+    brandSub:'Audience comment analysis',
+    nav:{mood:'The mood',asks:'Audience asks',detail:'What they ask',monet:'Paid product',presenters:'By presenter',surface:'Video vs Shorts',videos:'Videos analysed',heatmap:'Most-replayed',themes:'Themes',explore:'Read comments'},
+    eyebrow:'Audience comment analysis · YouTube',
+    heroTitle:name=>`What <em class="s">${escapeHtml(name)}</em>'s audience actually feels.`,
+    heroSub:(n,v,range)=>`Built from <b>${n} classified comments</b> across <b>${v} video${v>1?'s':''}</b>${range?` (<b>${range}</b>)`:''}. Every number below is clickable — open any section to read the real comments behind it. Pseudonymous: no names.`,
+    kpiAnalysed:'comments analysed', kpiPositive:'positive about the channel',
+    kpiNegative:p=>'negative about '+p, kpiAsks:'questions & requests',
+    kpiEngagement:'liked or commented', kpiViews:v=>'views across '+v+' video'+(v>1?'s':''), kpiVideos:'videos',
+    s1tag:'01 — Two-axis sentiment', s1title:'The mood, on two axes',
+    s1hint:p=>`A viewer can love the host while feeling bad about ${escapeHtml(p)} — so we measure both separately. Click any feeling to read those comments.`,
+    cardCreator:'How they feel about the channel',
+    cardCreatorSub:name=>`Sentiment toward ${escapeHtml(name)} & the host — click to see examples`,
+    cardSubjectSub:(a,b)=>`Of those who voiced a view (${a} of ${b}) — click to see examples`,
+    s2tag:'02 — Demand', s2title:'What the audience wants',
+    s2hint:'Questions and requests hiding in the comments — and how the audience reads the creator. Click any row for examples.',
+    asksTitle:'Audience asks', asksSub:'Requests, questions & topics raised',
+    trustTitle:'Trust & credibility signals', trustSub:"How the audience reads the creator's motives",
+    s3tag:'03 — Cast', s3title:'The audience, split by presenter',
+    s3hint:'The same comment corpus, grouped by who is on camera. Click a theme or the button to read that presenter’s comments.',
+    s4tag:'04 — Themes', s4title:'Everything people talked about',
+    s4hint:'Every theme detected, by share of comments. Click any theme to read those comments.',
+    s5tag:'05 — Read', s5title:'Read the comments',
+    s5hint:'Filter by feeling or theme, click any comment to read it in full. Pseudonymous — no names.',
+    footer:(date,n,N)=>`Generated ${date} · ${n} of ${N} comments classified · pseudonymous · figures reproduce to a tolerance, not the decimal.`,
+    miniCreator:'Feeling about the channel',
+    readBtn:name=>`Read ${escapeHtml(name)}’s comments →`,
+    noThemes:'No themes.', noneDetected:'None detected.', noHere:'No comments here.',
+    noMatch:'No comments match this filter.', showing:(a,b)=>`Showing ${a} of ${b}.`,
+    noData:'No data baked in yet. Run <code>04_build_data.py</code> to generate the deliverable.',
+    drwExamples:'Examples', drwPresenter:'Presenter', drwChannelFeel:'Feeling about the channel',
+    drwTheme:'Theme', drwComment:'Comment', drwFullComment:'Full comment',
+    aboutChannel:lab=>`${lab} about the channel`, themeSuffix:'theme',
+    metaCount:(c,p)=>`${c} comments · ${p}% of all · sorted by likes`,
+    charSub:(c,p,neg,phrase)=>`${c} comments · ${p}% positive on the channel${neg?` · ${neg}% negative on ${phrase}`:''} · sorted by likes`,
+    charTagSub:(n,name)=>`${n} of ${name}’s comments mention this · sorted by likes`,
+    singleSub:(date,likes)=>`Posted ${date||'—'} · ▲ ${likes} likes`,
+    charMeta:(c,v)=>`${c} comments · ${v} video${v>1?'s':''}`,
+    // Sub-group detail (pass-2)
+    s2btag:'03 — Detail', s2btitle:'What they ask — and where it hurts',
+    s2bhint:'Two deeper breakdowns: the actual question behind each "ask", and which body area each concern names. Click any row to read those comments.',
+    qSubTitle:'What the questions are about', qSubSub:'Every question & request, sub-typed',
+    bSubTitle:'Which body areas they name', bSubSub:'Every body concern, by area',
+    drwAsk:'Question type', drwBody:'Body area',
+    // Monetization
+    s6tag:'04 — Money', s6title:'The paid product & how it lands',
+    s6hint:'Three monetization signals, kept apart: the host’s own promo, audience wanting to buy, and praise that she shares it free. Click any row for examples.',
+    monetTitle:'Monetization signals', monetSub:'Her promo · buying interest · free-vs-paid praise',
+    monetNote:'“Free-vs-paid” praise also feeds the trust panel above — it’s the strongest credibility signal here.',
+    drwMonet:'Monetization',
+    // Surface
+    s7tag:'06 — Surface', s7title:'Long videos vs Shorts',
+    s7hint:'The same comments, split by where they were left. Click a bar to read that surface’s comments.',
+    surfLong:'Long videos', surfShort:'Shorts',
+    s8tag:'07 — Sources', s8title:'Videos analysed',
+    s8hint:'Every video in this read, ranked by how many comments were analysed. Click a row to read that video’s comments.',
+    vcolVideo:'Video', vcolSurface:'Type', vcolComments:'Comments', vcolViews:'Views', vcolPos:'Positive',
+    vSummary:(v,c)=>`${v} videos · ${c.toLocaleString()} comments analysed`,
+    dropComments:(n)=>`Show / hide all ${n.toLocaleString()} comments`,
+    s9tag:'07 — Retention', s9title:'Most-replayed moments',
+    s9hint:'YouTube’s replay intensity for each long video, normalised to 0–100% of runtime. Hot bands = rewatched. Click a band to open that moment on YouTube.',
+    hmSig:'Channel replay signature', hmSigSub:'Average replay intensity across every video — the structural shape of where attention spikes, regardless of topic.',
+    hmIntro:'peak in first third', hmMid:'peak in middle third', hmEnd:'peak in final third',
+    hmMoments:'Top replayed moments', hmMomentsSub:'The hottest moment in each top video — click to watch it.',
+    hmGrid:(n)=>`Show all ${n} video heatmaps`, hmStart:'start', hmFin:'end',
+    hmGridTitle:'Every video, by views', hmGridSub:'Each row is one long video; click a hot band to jump to it on YouTube.',
+    hmShowAll:(n)=>`Unwrap all ${n} videos ▾`, hmShowFewer:'Show fewer ▲',
+    hmNote:'Replay data is read from public watch pages (YouTube doesn’t expose it via the official API). Only long videos have a curve; Shorts are excluded. Intensity is relative within each video.',
+    surfCard:(n,v,p)=>`${n} comments · ${v} video${v>1?'s':''} · ${p}% positive on the channel`,
+    drwSurface:'Surface',
+    filtLong:'On long videos', filtShort:'On Shorts',
+    subjLabel:{negative:'Negative',neutral:'Neutral',positive:'Positive','not-expressed':'Not expressed'},
+    creatorWord:{positive:'Positive',negative:'Negative',neutral:'Neutral',mixed:'Mixed'},
+    prioWord:{high:'high',medium:'medium',low:'low'},
+    filters:{all:'All',creatorPos:'Loves the channel',creatorNeg:'Criticises the channel',
+      subjectNeg:p=>'Negative on '+p,high:'High priority'},
+  },
+  ru: {
+    brandSub:'Анализ комментариев аудитории',
+    nav:{mood:'Настроение',asks:'Запросы аудитории',detail:'О чём спрашивают',monet:'Платный продукт',presenters:'По ведущему',surface:'Видео vs Shorts',videos:'Видео в анализе',heatmap:'Перемотки',themes:'Темы',explore:'Читать комментарии'},
+    eyebrow:'Анализ комментариев аудитории · YouTube',
+    heroTitle:name=>`Что на самом деле чувствует аудитория <em class="s">${escapeHtml(name)}</em>.`,
+    heroSub:(n,v,range)=>`На основе <b>${n} ${ruPlural(n,'классифицированного комментария','классифицированных комментариев','классифицированных комментариев')}</b> по <b>${v} ${ruPlural(v,'видео','видео','видео')}</b>${range?` (<b>${range}</b>)`:''}. Каждое число ниже кликабельно — откройте любой раздел, чтобы прочитать реальные комментарии. Псевдонимно: без имён.`,
+    kpiAnalysed:'комментариев проанализировано', kpiPositive:'позитивно о канале',
+    kpiNegative:p=>'негативно о: '+p, kpiAsks:'вопросы и запросы',
+    kpiEngagement:'лайкнули или прокомментировали', kpiViews:v=>'просмотров на '+v+' '+ruPlural(v,'видео','видео','видео'), kpiVideos:'видео',
+    s1tag:'01 — Двухосевая тональность', s1title:'Настроение по двум осям',
+    s1hint:p=>`Зритель может любить ведущего, но переживать из-за: ${escapeHtml(p)} — поэтому мы измеряем это раздельно. Нажмите на любое чувство, чтобы прочитать комментарии.`,
+    cardCreator:'Как они относятся к каналу',
+    cardCreatorSub:name=>`Отношение к ${escapeHtml(name)} и ведущему — нажмите, чтобы увидеть примеры`,
+    cardSubjectSub:(a,b)=>`Из тех, кто высказал мнение (${a} из ${b}) — нажмите, чтобы увидеть примеры`,
+    s2tag:'02 — Спрос', s2title:'Чего хочет аудитория',
+    s2hint:'Вопросы и запросы, скрытые в комментариях, — и как аудитория воспринимает автора. Нажмите на строку для примеров.',
+    asksTitle:'Запросы аудитории', asksSub:'Запросы, вопросы и поднятые темы',
+    trustTitle:'Сигналы доверия', trustSub:'Как аудитория воспринимает мотивы автора',
+    s3tag:'03 — Ведущие', s3title:'Аудитория в разрезе ведущих',
+    s3hint:'Тот же массив комментариев, сгруппированный по тому, кто в кадре. Нажмите на тему или кнопку, чтобы прочитать комментарии ведущего.',
+    s4tag:'04 — Темы', s4title:'О чём говорили зрители',
+    s4hint:'Все обнаруженные темы по доле комментариев. Нажмите на тему, чтобы прочитать комментарии.',
+    s5tag:'05 — Читать', s5title:'Читать комментарии',
+    s5hint:'Фильтруйте по чувству или теме, нажмите на комментарий, чтобы прочитать полностью. Псевдонимно — без имён.',
+    footer:(date,n,N)=>`Сформировано ${date} · классифицировано ${n} из ${N} комментариев · псевдонимно · цифры воспроизводимы с допуском, а не до запятой.`,
+    miniCreator:'Отношение к каналу',
+    readBtn:name=>`Читать комментарии ${escapeHtml(name)} →`,
+    noThemes:'Нет тем.', noneDetected:'Не обнаружено.', noHere:'Здесь нет комментариев.',
+    noMatch:'Нет комментариев по этому фильтру.', showing:(a,b)=>`Показано ${a} из ${b}.`,
+    noData:'Данные ещё не встроены. Запустите <code>04_build_data.py</code>, чтобы сформировать отчёт.',
+    drwExamples:'Примеры', drwPresenter:'Ведущий', drwChannelFeel:'Отношение к каналу',
+    drwTheme:'Тема', drwComment:'Комментарий', drwFullComment:'Полный комментарий',
+    aboutChannel:lab=>`${lab} о канале`, themeSuffix:'тема',
+    metaCount:(c,p)=>`${c} ${ruPlural(c,'комментарий','комментария','комментариев')} · ${p}% от всех · по лайкам`,
+    charSub:(c,p,neg,phrase)=>`${c} ${ruPlural(c,'комментарий','комментария','комментариев')} · ${p}% позитивно о канале${neg?` · ${neg}% негативно о: ${phrase}`:''} · по лайкам`,
+    charTagSub:(n,name)=>`${n} ${ruPlural(n,'комментарий','комментария','комментариев')} ${name} упоминают это · по лайкам`,
+    singleSub:(date,likes)=>`Опубликовано ${date||'—'} · ▲ ${likes} ${ruPlural(likes,'лайк','лайка','лайков')}`,
+    charMeta:(c,v)=>`${c} ${ruPlural(c,'комментарий','комментария','комментариев')} · ${v} ${ruPlural(v,'видео','видео','видео')}`,
+    // Sub-group detail (pass-2)
+    s2btag:'03 — Детализация', s2btitle:'О чём спрашивают — и что болит',
+    s2bhint:'Две более глубокие разбивки: реальный вопрос за каждым «запросом» и какую зону тела называет каждое беспокойство. Нажмите на строку, чтобы прочитать комментарии.',
+    qSubTitle:'О чём вопросы', qSubSub:'Каждый вопрос и запрос, по под-типу',
+    bSubTitle:'Какие зоны тела называют', bSubSub:'Каждое беспокойство, по зоне',
+    drwAsk:'Тип вопроса', drwBody:'Зона тела',
+    // Monetization
+    s6tag:'04 — Деньги', s6title:'Платный продукт и как его принимают',
+    s6hint:'Три сигнала монетизации, раздельно: собственное промо ведущей, желание купить и благодарность за то, что она делится бесплатно. Нажмите на строку для примеров.',
+    monetTitle:'Сигналы монетизации', monetSub:'Её промо · интерес к покупке · бесплатно vs платно',
+    monetNote:'Благодарность «бесплатно vs платно» также входит в панель доверия выше — это сильнейший сигнал репутации.',
+    drwMonet:'Монетизация',
+    // Surface
+    s7tag:'06 — Формат', s7title:'Длинные видео vs Shorts',
+    s7hint:'Те же комментарии в разрезе того, где их оставили. Нажмите на полосу, чтобы прочитать комментарии этого формата.',
+    surfLong:'Длинные видео', surfShort:'Shorts',
+    s8tag:'07 — Источники', s8title:'Проанализированные видео',
+    s8hint:'Все видео в этом анализе, отсортированы по числу проанализированных комментариев. Нажмите на строку, чтобы прочитать комментарии этого видео.',
+    vcolVideo:'Видео', vcolSurface:'Тип', vcolComments:'Комментарии', vcolViews:'Просмотры', vcolPos:'Позитив',
+    vSummary:(v,c)=>`${v} видео · ${c.toLocaleString()} комментариев проанализировано`,
+    dropComments:(n)=>`Показать / скрыть все ${n.toLocaleString()} комментариев`,
+    s9tag:'07 — Перемотки', s9title:'Самые пересматриваемые моменты',
+    s9hint:'Интенсивность перемоток YouTube для каждого длинного видео, в шкале 0–100% длительности. Яркое = пересматривают. Нажмите на полосу, чтобы открыть момент на YouTube.',
+    hmSig:'Профиль перемоток канала', hmSigSub:'Средняя интенсивность перемоток по всем видео — где внимание скачет, независимо от темы.',
+    hmIntro:'пик в первой трети', hmMid:'пик в середине', hmEnd:'пик в последней трети',
+    hmMoments:'Топ пересматриваемых моментов', hmMomentsSub:'Самый яркий момент каждого топ-видео — нажмите, чтобы посмотреть.',
+    hmGrid:(n)=>`Показать все ${n} тепловых карт`, hmStart:'начало', hmFin:'конец',
+    hmGridTitle:'Все видео, по просмотрам', hmGridSub:'Каждая строка — длинное видео; нажмите на яркую полосу, чтобы открыть момент на YouTube.',
+    hmShowAll:(n)=>`Развернуть все ${n} видео ▾`, hmShowFewer:'Свернуть ▲',
+    hmNote:'Данные перемоток считываются с публичных страниц видео (официальный API их не отдаёт). Кривая есть только у длинных видео; Shorts исключены. Интенсивность относительна внутри каждого видео.',
+    surfCard:(n,v,p)=>`${n} ${ruPlural(n,'комментарий','комментария','комментариев')} · ${v} ${ruPlural(v,'видео','видео','видео')} · ${p}% позитивно о канале`,
+    drwSurface:'Формат',
+    filtLong:'На длинных видео', filtShort:'На Shorts',
+    subjLabel:{negative:'Негативно',neutral:'Нейтрально',positive:'Позитивно','not-expressed':'Не выражено'},
+    creatorWord:{positive:'Позитивно',negative:'Негативно',neutral:'Нейтрально',mixed:'Смешанно'},
+    prioWord:{high:'высокий',medium:'средний',low:'низкий'},
+    filters:{all:'Все',creatorPos:'Любят канал',creatorNeg:'Критикуют канал',
+      subjectNeg:p=>'Негативно о: '+p,high:'Высокий приоритет'},
+  },
+};
+// Russian theme-name translations (union of the finance + beauty taxonomies). Falls back to the
+// de-slugged English if a tag is missing, so a new taxonomy degrades gracefully.
+const TAG_RU = {
+  praise_or_gratitude:'похвала / благодарность', disagreement_or_pushback:'несогласие / возражение',
+  ai_content_suspicion:'подозрение на ИИ-контент', rebrand_or_crypto_past:'ребрендинг / крипто-прошлое',
+  trust_or_credibility:'доверие / репутация', format_or_production_feedback:'формат / продакшн',
+  personal_money_story:'личная денежная история', shares_own_strategy:'делится своей стратегией',
+  prepping_or_self_reliance:'подготовка / самообеспечение', economic_doom_or_fear:'экономический страх',
+  system_or_political_critique:'критика системы / политики', question_or_request:'вопрос / запрос',
+  spam_or_self_promo:'спам / самопиар', other:'другое',
+  format_or_teaching_feedback:'формат / подача', disagreement_or_skepticism:'несогласие / скепсис',
+  defends_creator:'защищает автора', result_or_progress_report:'результат / прогресс',
+  age_or_personal_story:'возраст / личная история', body_concern_mention:'беспокойство о внешности',
+  shares_own_tip:'делится своим советом', off_topic_or_banter:'оффтоп / болтовня',
+  creator_self_promo:'самопиар автора', paid_product_interest:'интерес к платному продукту',
+  free_vs_paid_sentiment:'бесплатно vs платно',
+};
+// Pass-2 sub-type labels (question_subtype + body_subtype enums), EN + RU. Falls back to the
+// de-slugged key if missing. Keys mirror prompts/subclassify_question_v1.md + subclassify_body_v1.md.
+const SUBTYPE = {
+  timestamp_navigation:{en:'Timestamp / where to start',ru:'Тайм-код / где начало'},
+  frequency_duration:{en:'How often / how long',ru:'Как часто / сколько'},
+  technique_clarification:{en:'Technique clarification',ru:'Уточнение техники'},
+  product_brand_source:{en:'Product / where to buy',ru:'Продукт / где купить'},
+  condition_specific_safety:{en:'Safe with my condition?',ru:'Можно при моём состоянии?'},
+  topic_request:{en:'Requests a topic / video',ru:'Запрос темы / видео'},
+  link_access_issue:{en:'Link won’t open',ru:'Ссылка не открывается'},
+  personal_situation_help:{en:'My situation — help me',ru:'Моя ситуация — помогите'},
+  belly_abdomen:{en:'Belly / abdomen',ru:'Живот'},
+  jowls_marionette:{en:'Jowls / marionette lines',ru:'Брыли / марионетки'},
+  double_chin:{en:'Double chin',ru:'Второй подбородок'},
+  neck:{en:'Neck',ru:'Шея'},
+  face_general_sagging:{en:'Face (general sagging)',ru:'Лицо (общее обвисание)'},
+  arms:{en:'Arms',ru:'Руки'},
+  posture_back:{en:'Posture / back',ru:'Осанка / спина'},
+  internal_organs_pelvic:{en:'Organs / pelvic floor',ru:'Органы / тазовое дно'},
+  other:{en:'Other',ru:'Другое'},
+};
+
+let LANG = 'en';
+const t = () => I18N[LANG] || I18N.en;
+// Channel-specific subject-axis title + short phrase, language-aware. Filled in render().
+let SUBJ_AXIS = 'the subject', SUBJ_PHRASE = 'the subject';
+
+// Russian plural picker: (1, 21) one · (2-4, 22-24) few · (else) many.
+function ruPlural(n, one, few, many){
+  n = Math.abs(n)%100; const n1 = n%10;
+  if(n>10 && n<20) return many;
+  if(n1>1 && n1<5) return few;
+  if(n1===1) return one;
+  return many;
+}
+
+const $ = (s,r=document)=>r.querySelector(s);
+const el = (t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
+const navToggle = (sel,on)=>{const a=$(sel); if(a) a.style.display = on ? '' : 'none';};
+const deslug = t => t.replace(/_/g,' ').replace(/\bor\b/g,'/');
+const tTag = slug => (LANG==='ru' && TAG_RU[slug]) ? TAG_RU[slug] : deslug(slug);
+const tSub = key => (SUBTYPE[key] && SUBTYPE[key][LANG]) || deslug(key);
+const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
+const subjLabel = l => t().subjLabel[l] || l;
+const creatorWord = s => t().creatorWord[s] || cap(s);
+const prioWord = p => t().prioWord[p] || p;
+const escapeHtml = s => (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function render(){
+  const app = $('#app');
+  if(!DATA){app.innerHTML=`<div class="empty">${t().noData}</div>`;return;}
+  const s = DATA.summary;
+  app.innerHTML = '';  // clear so render() is re-runnable on language switch
+
+  // Subject axis is channel-specific — pull its label (per language) from the config-baked summary.
+  SUBJ_AXIS = (LANG==='ru' && s.subject_axis_label_ru) ? s.subject_axis_label_ru
+    : (s.subject_axis_label || 'the subject');
+  SUBJ_PHRASE = SUBJ_AXIS.replace(/^(Feelings? about|Отношение к)\s+/i,'');
+
+  document.documentElement.lang = LANG;
+  $('#brandName').textContent = s.display_name;
+  $('#brandSub').textContent = t().brandSub;
+  $('#navMood').textContent = t().nav.mood;
+  $('#navAsks').textContent = t().nav.asks;
+  $('#navDetail').textContent = t().nav.detail;
+  $('#navMonet').textContent = t().nav.monet;
+  $('#navPresenters').textContent = t().nav.presenters;
+  $('#navSurface').textContent = t().nav.surface;
+  $('#navVideos').textContent = t().nav.videos;
+  $('#navHeatmap').textContent = t().nav.heatmap;
+  $('#navThemes').textContent = t().nav.themes;
+  $('#navExplore').textContent = t().nav.explore;
+  $('#navVer').textContent = 'v2 · '+s.generated_at;
+  $('#langEn').classList.toggle('on', LANG==='en');
+  $('#langRu').classList.toggle('on', LANG==='ru');
+  document.title = s.display_name+' — '+t().brandSub;
+
+  // Hero
+  const range = s.date_range[0] ? `${s.date_range[0]} → ${s.date_range[1]}` : '';
+  const hero = el('header','hero');
+  hero.innerHTML = `
+    <div class="eyebrow">${t().eyebrow}</div>
+    <h1>${t().heroTitle(s.display_name)}</h1>
+    <p class="sub">${t().heroSub(s.total_comments, s.videos, range)}</p>`;
+  app.appendChild(hero);
+
+  // KPI strip
+  const asksTotal = DATA.audience_asks.reduce((a,b)=>a+b.count,0);
+  const kpis = el('div','kpis');
+  const tiles = [
+    ['acc', s.total_comments, t().kpiAnalysed],
+    ['pos', s.creator_positivity_pct+'%', t().kpiPositive],
+    ['neg', s.subject_negative_pct+'%', t().kpiNegative(SUBJ_PHRASE)],
+    ['', asksTotal, t().kpiAsks],
+  ];
+  if(s.total_views){
+    const fmtViews = s.total_views>=1e6 ? (s.total_views/1e6).toFixed(1)+'M'
+      : s.total_views>=1e3 ? Math.round(s.total_views/1e3)+'K' : s.total_views;
+    tiles.push(['acc', s.engagement_pct+'%', t().kpiEngagement]);
+    tiles.push(['', fmtViews, t().kpiViews(s.videos)]);
+  } else {
+    tiles.push(['', s.videos, t().kpiVideos]);
+  }
+  tiles.forEach(([cls,n,l])=>{
+    const k=el('div','kpi '+cls); k.innerHTML=`<div class="n">${n}</div><div class="l">${l}</div>`; kpis.appendChild(k);
+  });
+  app.appendChild(kpis);
+
+  // Mood — two axes
+  app.appendChild(sectionEl('mood',t().s1tag,t().s1title, t().s1hint(SUBJ_PHRASE), `
+    <div class="grid2">
+      <div class="card"><h3>${t().cardCreator}</h3><div class="csub">${t().cardCreatorSub(s.display_name)}</div>
+        <div class="chart-box"><canvas id="cCreator"></canvas></div>
+        <div class="leg" id="creatorLeg"></div></div>
+      <div class="card"><h3>${escapeHtml(SUBJ_AXIS)}</h3><div class="csub">${t().cardSubjectSub(s.subject_expressed, s.total_comments)}</div>
+        <div class="chart-box"><canvas id="cSubject"></canvas></div>
+        <div class="leg" id="subjectLeg"></div></div>
+    </div>`));
+
+  // Asks + trust
+  app.appendChild(sectionEl('asks',t().s2tag,t().s2title, t().s2hint, `
+    <div class="grid2">
+      <div class="card"><h3>${t().asksTitle}</h3><div class="csub">${t().asksSub}</div><div id="asks"></div></div>
+      <div class="card"><h3>${t().trustTitle}</h3><div class="csub">${t().trustSub}</div><div id="trust"></div></div>
+    </div>`));
+
+  // Sub-group detail — questions sub-typed + body areas (pass-2). Only if either has data.
+  const hasQ=(DATA.question_subgroups||[]).length, hasB=(DATA.body_subgroups||[]).length;
+  if(hasQ||hasB){
+    const cards=[];
+    if(hasQ) cards.push(`<div class="card"><h3>${t().qSubTitle}</h3><div class="csub">${t().qSubSub}</div><div id="qsub"></div></div>`);
+    if(hasB) cards.push(`<div class="card"><h3>${t().bSubTitle}</h3><div class="csub">${t().bSubSub}</div><div id="bsub"></div></div>`);
+    app.appendChild(sectionEl('detail',t().s2btag,t().s2btitle, t().s2bhint,
+      `<div class="grid2">${cards.join('')}</div>`));
+  }
+  navToggle('#navDetail', hasQ||hasB);
+
+  // Monetization & paid product
+  const hasMonet=(DATA.monetization||[]).length;
+  if(hasMonet){
+    app.appendChild(sectionEl('monet',t().s6tag,t().s6title, t().s6hint, `
+      <div class="card"><h3>${t().monetTitle}</h3><div class="csub">${t().monetSub}</div>
+        <div id="monetBars"></div>
+        <div class="csub" style="margin-top:14px">${t().monetNote}</div></div>`));
+  }
+  navToggle('#navMonet', hasMonet);
+
+  // By presenter (only if the build supplied a mapping)
+  if((DATA.per_character||[]).length){
+    app.appendChild(sectionEl('presenters',t().s3tag,t().s3title, t().s3hint, `
+      <div class="grid2" id="chars"></div>`));
+  }
+  navToggle('#navPresenters', (DATA.per_character||[]).length);
+
+  // Long videos vs Shorts (only if more than one surface present)
+  const surf=DATA.by_surface||[];
+  if(surf.length>1){
+    app.appendChild(sectionEl('surface',t().s7tag,t().s7title, t().s7hint, `
+      <div class="grid2" id="surfCards"></div>`));
+  }
+  navToggle('#navSurface', surf.length>1);
+
+  // Videos analysed (the source list — always present when per_video exists)
+  const vids=DATA.per_video||[];
+  if(vids.length){
+    app.appendChild(sectionEl('videos',t().s8tag,t().s8title, t().s8hint, `
+      <div class="card">
+        <button class="drop-h" data-drop="vtableWrap" aria-expanded="false">
+          <span>${t().vSummary(vids.length, s.total_comments)}</span><span class="drop-chev">▼</span></button>
+        <div class="drop-b" id="vtableWrap"><div id="vtable"></div></div></div>`));
+  }
+  navToggle('#navVideos', vids.length);
+
+  // Most-replayed heatmap (only if the data has been baked in)
+  const hmOn = HEATMAP && (HEATMAP.videos||[]).length;
+  if(hmOn){
+    const tt=HEATMAP.peak_thirds||{intro:0,middle:0,payoff:0};
+    const tot=Math.max(1, tt.intro+tt.middle+tt.payoff);
+    const pc=k=>Math.round(100*tt[k]/tot);
+    app.appendChild(sectionEl('heatmap', t().s9tag, t().s9title, t().s9hint, `
+      <div class="card"><h3>${t().hmSig}</h3><div class="csub">${t().hmSigSub}</div>
+        <div id="hmSig"></div><div class="hm-axis" id="hmSigAxis"></div>
+        <div class="csub" style="margin-top:12px">${pc('intro')}% ${t().hmIntro} · ${pc('middle')}% ${t().hmMid} · ${pc('payoff')}% ${t().hmEnd}
+          &nbsp;&nbsp;<span class="hm-legbar"></span></div></div>
+      <div class="card"><h3>${t().hmMoments}</h3><div class="csub">${t().hmMomentsSub}</div>
+        <div class="hm-moments" id="hmMoments"></div></div>
+      <div class="card hm-grid-collapsed" id="hmGridCard">
+        <h3>${t().hmGridTitle}</h3><div class="csub">${t().hmGridSub}</div>
+        <div id="hmGrid"></div>
+        <button class="hm-more" id="hmMoreBtn"></button></div>
+      <div class="csub" style="margin-top:4px">${t().hmNote}</div>`));
+  }
+  navToggle('#navHeatmap', hmOn);
+
+  // Themes
+  app.appendChild(sectionEl('themes',t().s4tag,t().s4title, t().s4hint, `
+    <div class="card"><div id="tags"></div></div>`));
+
+  // Explorer
+  app.appendChild(sectionEl('explore',t().s5tag,t().s5title, t().s5hint, `
+    <div class="filters" id="filters"></div>
+    <button class="drop-h" data-drop="clistWrap" aria-expanded="false">
+      <span>${t().dropComments(s.total_comments)}</span><span class="drop-chev">▼</span></button>
+    <div class="drop-b" id="clistWrap"><div class="clist" id="clist"></div></div>`));
+
+  const f=el('footer'); f.innerHTML=t().footer(s.generated_at, s.total_comments, s.total_collected);
+  app.appendChild(f);
+
+  drawCharts(); buildLegends(); drawCharacters(); drawBars(); drawSubgroups(); drawSurface(); drawVideos(); drawHeatmap(); buildExplorer(); setupDrops(); observe();
+}
+
+// ---- most-replayed heatmap ----
+function hmRamp(t){
+  t=Math.max(0,Math.min(1,t));
+  const s=[[255,255,255],[254,217,118],[253,141,60],[227,26,28],[128,0,38]];
+  const x=t*(s.length-1), i=Math.floor(x), f=x-i, a=s[i], b=s[Math.min(i+1,s.length-1)];
+  return `rgb(${Math.round(a[0]+(b[0]-a[0])*f)},${Math.round(a[1]+(b[1]-a[1])*f)},${Math.round(a[2]+(b[2]-a[2])*f)})`;
+}
+function hmStrip(cells, w, h){
+  const c=document.createElement('canvas'), dpr=window.devicePixelRatio||1;
+  c.width=w*dpr; c.height=h*dpr; c.style.width=w+'px'; c.style.height=h+'px';
+  const ctx=c.getContext('2d'); ctx.scale(dpr,dpr); const cw=w/cells.length;
+  cells.forEach((v,i)=>{ ctx.fillStyle=hmRamp(v); ctx.fillRect(i*cw,0,Math.ceil(cw)+0.5,h); });
+  return c;
+}
+const hmMMSS=s=>`${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')}`;
+function drawHeatmap(){
+  if(!(HEATMAP && (HEATMAP.videos||[]).length)) return;
+  const wEl=$('#hmSig'); if(!wEl) return;
+  const W=Math.max(320, Math.min(820, (wEl.clientWidth||760)));
+  // signature
+  wEl.appendChild(hmStrip(HEATMAP.signature, W, 32));
+  const ax=$('#hmSigAxis'); if(ax){ ax.style.width=W+'px';
+    ax.innerHTML=`<span>0% (${t().hmStart})</span><span>25%</span><span>50%</span><span>75%</span><span>100% (${t().hmFin})</span>`; }
+  // top moments
+  const mEl=$('#hmMoments');
+  if(mEl) HEATMAP.videos.slice(0,12).forEach(v=>{
+    const a=el('a','hm-mom'); a.href=`https://www.youtube.com/watch?v=${v.video_id}&t=${v.peak_t}s`; a.target='_blank';
+    a.innerHTML=`<div class="t">▶ ${v.peak_label}</div><div class="ti">${escapeHtml(v.title||v.video_id)}</div>`;
+    mEl.appendChild(a);
+  });
+  // per-video grid — top VIS visible by default; the rest "unwrap" on demand.
+  const g=$('#hmGrid'); if(!g) return;
+  const VIS=20;
+  const SW=Math.max(260, Math.min(760, (g.clientWidth||760)-300));
+  HEATMAP.videos.forEach((v,idx)=>{
+    const row=el('div','hm-row'+(idx>=VIS?' hm-extra':''));
+    row.innerHTML=`<div class="hm-lab">${escapeHtml(v.title||v.video_id)} <span class="v">· ${fmtNum(v.views)}</span></div>`;
+    const sd=el('div','hm-strip'); sd.style.width=SW+'px';
+    const cv=hmStrip(v.cells, SW, 15); const cw=SW/v.cells.length; sd.appendChild(cv);
+    cv.addEventListener('click',ev=>{
+      const r=cv.getBoundingClientRect(), i=Math.floor((ev.clientX-r.left)/cw);
+      const sec=Math.round((i/v.cells.length)*v.span_s);
+      window.open(`https://www.youtube.com/watch?v=${v.video_id}&t=${sec}s`,'_blank');
+    });
+    cv.title = v.title;
+    row.appendChild(sd); g.appendChild(row);
+  });
+  const ga=el('div','hm-axis'); ga.style.marginLeft='290px'; ga.style.width=SW+'px';
+  ga.innerHTML=`<span>${t().hmStart}</span><span>50%</span><span>${t().hmFin}</span>`; g.appendChild(ga);
+  // unwrap toggle
+  const card=$('#hmGridCard'), btn=$('#hmMoreBtn');
+  if(btn && card){
+    if(HEATMAP.videos.length<=VIS){ btn.style.display='none'; card.classList.remove('hm-grid-collapsed'); }
+    else {
+      const setLbl=()=>btn.textContent = card.classList.contains('hm-grid-collapsed') ? t().hmShowAll(HEATMAP.videos.length) : t().hmShowFewer;
+      setLbl();
+      btn.onclick=()=>{ card.classList.toggle('hm-grid-collapsed'); setLbl(); };
+    }
+  }
+}
+
+// Collapsible "drops": a .drop-h button toggles the .drop-b it points at (data-drop=id).
+// Long lists (videos table, comments list) start hidden so the page stays compact.
+function setupDrops(){
+  document.querySelectorAll('.drop-h').forEach(btn=>{
+    const body = document.getElementById(btn.dataset.drop);
+    if(!body) return;
+    btn.onclick = ()=>{
+      const open = body.classList.toggle('open');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+  });
+}
+
+function sectionEl(id,tag,title,hint,inner){
+  const sec=el('section','reveal'); sec.id=id;
+  sec.appendChild(el('div','sec-head',`<div class="tag">${tag}</div><h2>${title}</h2><div class="hint">${hint}</div>`));
+  const body=el('div'); body.innerHTML=inner; sec.appendChild(body); return sec;
+}
+
+function drawCharts(){
+  Chart.defaults.color = C.muted;
+  Chart.defaults.font.family = "'Inter',sans-serif";
+  Chart.defaults.borderColor = '#eceef2';
+
+  // Creator axis donut
+  const cr = DATA.creator_sentiment.filter(d=>d.count>0);
+  new Chart($('#cCreator'),{type:'doughnut',data:{
+    labels:cr.map(d=>creatorWord(d.label)),
+    datasets:[{data:cr.map(d=>d.count),backgroundColor:cr.map(d=>C[d.label]),borderWidth:3,borderColor:'#ffffff'}]
+  },options:{cutout:'64%',onClick:(e,a)=>{if(a.length)openCreator(cr[a[0].index].label);},
+    plugins:{legend:{display:false},
+    tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw} (${cr[c.dataIndex].pct}%)`}}}}});
+
+  // Subject axis donut (drop 'not-expressed' from the picture — it's the absence of a view)
+  const sj = DATA.subject_sentiment.filter(d=>d.count>0 && d.label!=='not-expressed');
+  new Chart($('#cSubject'),{type:'doughnut',data:{
+    labels:sj.map(d=>subjLabel(d.label)),
+    datasets:[{data:sj.map(d=>d.count),backgroundColor:sj.map(d=>SUBJ_COLOR[d.label]),borderWidth:3,borderColor:'#ffffff'}]
+  },options:{cutout:'64%',onClick:(e,a)=>{if(a.length)openSubject(sj[a[0].index].label);},
+    plugins:{legend:{display:false},
+    tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw}`}}}}});
+}
+
+function buildLegends(){
+  const cbox=$('#creatorLeg');
+  DATA.creator_sentiment.filter(d=>d.count>0).forEach(d=>{
+    const row=el('div','leg-row');
+    row.innerHTML=`<span class="swatch" style="background:${C[d.label]}"></span>
+      <span class="lab">${creatorWord(d.label)}</span>
+      <span class="ct">${d.count} · ${d.pct}%</span><span class="go">→</span>`;
+    row.onclick=()=>openCreator(d.label);
+    cbox.appendChild(row);
+  });
+  const sbox=$('#subjectLeg');
+  DATA.subject_sentiment.filter(d=>d.count>0).forEach(d=>{
+    const row=el('div','leg-row');
+    const muted = d.label==='not-expressed' ? ' style="opacity:.6"' : '';
+    row.innerHTML=`<span class="swatch" style="background:${SUBJ_COLOR[d.label]}"></span>
+      <span class="lab"${muted}>${subjLabel(d.label)}</span>
+      <span class="ct">${d.count} · ${d.pct}%</span><span class="go">→</span>`;
+    row.onclick=()=>openSubject(d.label);
+    sbox.appendChild(row);
+  });
+}
+
+function bars(containerSel,items,kind){
+  const box=$(containerSel); if(!items.length){box.innerHTML=`<div class="csub">${t().noneDetected}</div>`;return;}
+  const max=Math.max(...items.map(i=>i.count));
+  items.forEach(i=>{
+    const row=el('div','bar-row');
+    row.innerHTML=`<div class="bar-label">${tTag(i.tag)}</div>`+`
+      <div class="bar-track"><div class="bar-fill" style="width:0%"></div></div>
+      <div class="bar-val">${i.count} · ${i.pct}%</div>`;
+    row.onclick=()=>openTag(i.tag);
+    box.appendChild(row);
+    requestAnimationFrame(()=>{row.querySelector('.bar-fill').style.width=(100*i.count/max)+'%';});
+  });
+}
+function drawBars(){
+  bars('#asks',DATA.audience_asks);
+  bars('#trust',DATA.trust_signals);
+  bars('#tags',DATA.tag_rollup);
+  if($('#monetBars')) bars('#monetBars',DATA.monetization||[]);
+}
+
+/* ---- sub-group bars (pass-2): question_subtype + body_subtype ---- */
+// Like bars() but keyed on {key,count,pct}; labels via tSub(); click opens the matching
+// explorer subset. `field` is the explorer field to match on ('question_subtype'|'body_subtype').
+function subBars(containerSel, items, field, eyebrow){
+  const box=$(containerSel); if(!box) return;
+  if(!items.length){box.innerHTML=`<div class="csub">${t().noneDetected}</div>`;return;}
+  const max=Math.max(...items.map(i=>i.count));
+  items.forEach(i=>{
+    const row=el('div','bar-row');
+    row.innerHTML=`<div class="bar-label">${tSub(i.key)}</div>`+`
+      <div class="bar-track"><div class="bar-fill" style="width:0%"></div></div>
+      <div class="bar-val">${i.count} · ${i.pct}%</div>`;
+    row.onclick=()=>openSub(field, i.key, eyebrow);
+    box.appendChild(row);
+    requestAnimationFrame(()=>{row.querySelector('.bar-fill').style.width=(100*i.count/max)+'%';});
+  });
+}
+function drawSubgroups(){
+  subBars('#qsub',DATA.question_subgroups||[],'question_subtype',t().drwAsk);
+  subBars('#bsub',DATA.body_subgroups||[],'body_subtype',t().drwBody);
+}
+function openSub(field, key, eyebrow){
+  const rows=DATA.explorer.filter(e=>e[field]===key);
+  openDrawer(eyebrow, tSub(key), t().metaCount(rows.length, pctOf(rows.length)), rows);
+}
+const pctOf = n => DATA.summary.total_comments ? Math.round(100*n/DATA.summary.total_comments) : 0;
+
+/* ---- surface: long videos vs Shorts ---- */
+function drawSurface(){
+  const box=$('#surfCards'); if(!box) return;
+  (DATA.by_surface||[]).forEach(b=>{
+    const title = b.surface==='short' ? t().surfShort : t().surfLong;
+    const filterId = b.surface==='short' ? '@short' : '@long';
+    const creatorBar = miniBar(t().miniCreator, b.creator_sentiment, l=>C[l], l=>creatorWord(l));
+    const subjBar = miniBar(SUBJ_AXIS,
+      (b.subject_sentiment||[]).filter(d=>d.label!=='not-expressed'), l=>SUBJ_COLOR[l], l=>subjLabel(l));
+    const asksTop = (b.question_subgroups||[]).slice(0,4).map(i=>
+      `<span class="pill stag" data-field="question_subtype" data-key="${i.key}" data-surf="${b.surface}">${tSub(i.key)} · ${i.count}</span>`).join(' ');
+    const bodyTop = (b.body_subgroups||[]).slice(0,4).map(i=>
+      `<span class="pill stag" data-field="body_subtype" data-key="${i.key}" data-surf="${b.surface}">${tSub(i.key)} · ${i.count}</span>`).join(' ');
+    const card=el('div','card');
+    card.innerHTML=`
+      <div class="char-top"><h3>${title}</h3>
+        <span class="char-meta">${t().charMeta(b.comments, b.videos)}</span></div>
+      <div class="csub" style="margin-bottom:12px">${t().surfCard(b.comments, b.videos, b.creator_positivity_pct)}</div>
+      ${creatorBar}
+      ${subjBar}
+      <div class="char-themes" style="margin-top:14px">${asksTop}${asksTop&&bodyTop?' ':''}${bodyTop||(asksTop?'':`<span class="csub">${t().noThemes}</span>`)}</div>
+      <button class="char-btn">${t().s5title} →</button>`;
+    card.querySelector('.char-btn').onclick=()=>openSurface(b.surface);
+    card.querySelectorAll('.stag').forEach(p=>p.onclick=()=>openSurfSub(p.dataset.surf,p.dataset.field,p.dataset.key));
+    box.appendChild(card);
+  });
+}
+function openSurface(surface){
+  const rows=DATA.explorer.filter(e=>e.surface===surface);
+  const title = surface==='short' ? t().surfShort : t().surfLong;
+  openDrawer(t().drwSurface, title, t().metaCount(rows.length, pctOf(rows.length)), rows);
+}
+function openSurfSub(surface, field, key){
+  const rows=DATA.explorer.filter(e=>e.surface===surface && e[field]===key);
+  const title = (surface==='short'?t().surfShort:t().surfLong)+' · '+tSub(key);
+  openDrawer(t().drwSurface, title, t().metaCount(rows.length, pctOf(rows.length)), rows);
+}
+
+/* ---- videos analysed (the source list) ---- */
+const fmtNum = n => n>=1e6 ? (n/1e6).toFixed(1)+'M' : n>=1e3 ? Math.round(n/1e3)+'K' : (n||0).toLocaleString();
+function drawVideos(){
+  const box=$('#vtable'); if(!box) return;
+  const vids=DATA.per_video||[];
+  const rows=vids.map((v,i)=>{
+    const badge = v.surface==='short' ? t().surfShort : t().surfLong;
+    const title = v.title || v.video_id;
+    const views = v.views ? fmtNum(v.views) : '—';
+    return `<tr data-vid="${v.video_id}">
+      <td class="vtitle"><span class="vidx">${i+1}</span>${escapeHtml(title)}</td>
+      <td><span class="vbadge ${v.surface==='short'?'short':'long'}">${badge}</span></td>
+      <td class="num">${(v.comments||0).toLocaleString()}</td>
+      <td class="num hidesm">${views}</td>
+      <td class="num hidesm">${v.creator_positivity_pct}%</td>
+    </tr>`;
+  }).join('');
+  box.innerHTML=`<table class="vtbl">
+    <thead><tr>
+      <th>${t().vcolVideo}</th><th>${t().vcolSurface}</th>
+      <th class="num">${t().vcolComments}</th>
+      <th class="num hidesm">${t().vcolViews}</th>
+      <th class="num hidesm">${t().vcolPos}</th>
+    </tr></thead><tbody>${rows}</tbody></table>`;
+  box.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>openVideo(tr.dataset.vid));
+}
+function openVideo(vid){
+  const rows=DATA.explorer.filter(e=>e.video_id===vid);
+  const v=(DATA.per_video||[]).find(x=>x.video_id===vid)||{};
+  const title=v.title || vid;
+  openDrawer(t().s8title, title, t().metaCount(rows.length, pctOf(rows.length)), rows);
+}
+
+/* ---- presenters ---- */
+// One horizontal stacked bar from a sentiment block [{label,count,pct}], using a colour map.
+function miniBar(title, block, colorOf, labelOf){
+  const shown = block.filter(d=>d.count>0);
+  const tot = block.reduce((a,b)=>a+b.count,0) || 1;
+  const segs = shown.map(d=>`<div class="seg" style="width:${100*d.count/tot}%;background:${colorOf(d.label)}" title="${labelOf(d.label)}: ${d.count}"></div>`).join('');
+  const keys = shown.map(d=>`<span class="key"><i style="background:${colorOf(d.label)}"></i>${labelOf(d.label)} ${d.pct}%</span>`).join('');
+  return `<div class="mini"><div class="ml">${title}</div><div class="track">${segs}</div><div class="keys">${keys}</div></div>`;
+}
+function drawCharacters(){
+  const box=$('#chars'); if(!box) return;
+  (DATA.per_character||[]).forEach(c=>{
+    const card=el('div','card');
+    const themes=c.top_tags.slice(0,5).map(tg=>
+      `<span class="pill ctag" data-name="${c.name}" data-tag="${tg.tag}">${tTag(tg.tag)} · ${tg.count}</span>`).join(' ');
+    const creatorBar = miniBar(t().miniCreator, c.creator_sentiment, l=>C[l], l=>creatorWord(l));
+    const subjBar = miniBar(SUBJ_AXIS,
+      (c.subject_sentiment||[]).filter(d=>d.label!=='not-expressed'), l=>SUBJ_COLOR[l], l=>subjLabel(l));
+    card.innerHTML=`
+      <div class="char-top"><h3>${c.name}</h3>
+        <span class="char-meta">${t().charMeta(c.comments, c.videos.length)}</span></div>
+      ${creatorBar}
+      ${subjBar}
+      <div class="char-themes" style="margin-top:16px">${themes||`<span class="csub">${t().noThemes}</span>`}</div>
+      <button class="char-btn">${t().readBtn(c.name)}</button>`;
+    card.querySelector('.char-btn').onclick=()=>openCharacter(c.name);
+    card.querySelectorAll('.ctag').forEach(p=>p.onclick=()=>openCharTag(p.dataset.name,p.dataset.tag));
+    box.appendChild(card);
+  });
+}
+function openCharacter(name){
+  const rows=DATA.explorer.filter(e=>e.presenter===name);
+  const c=(DATA.per_character||[]).find(x=>x.name===name)||{comments:rows.length,creator_positivity_pct:0};
+  const neg=(c.subject_sentiment||[]).find(d=>d.label==='negative');
+  openDrawer(t().drwPresenter, name, t().charSub(c.comments, c.creator_positivity_pct, neg?neg.pct:0, SUBJ_PHRASE), rows);
+}
+function openCharTag(name,tag){
+  const rows=DATA.explorer.filter(e=>e.presenter===name && e.tags.includes(tag));
+  openDrawer(name+' · '+t().themeSuffix, tTag(tag), t().charTagSub(rows.length, name), rows);
+}
+
+/* ---- examples drawer ---- */
+function rowsBy(pred){return DATA.explorer.filter(pred);}
+function openCreator(label){
+  const rows=rowsBy(e=>e.creator_sentiment===label);
+  const meta=DATA.creator_sentiment.find(d=>d.label===label)||{count:rows.length,pct:0};
+  openDrawer(t().drwChannelFeel, t().aboutChannel(creatorWord(label)),
+    t().metaCount(meta.count, meta.pct), rows);
+}
+function openSubject(label){
+  const rows=rowsBy(e=>e.subject_sentiment===label);
+  const meta=DATA.subject_sentiment.find(d=>d.label===label)||{count:rows.length,pct:0};
+  openDrawer(SUBJ_AXIS, subjLabel(label)+' · '+SUBJ_PHRASE,
+    t().metaCount(meta.count, meta.pct), rows);
+}
+function openTag(tag){
+  const rows=rowsBy(e=>e.tags.includes(tag));
+  const tr=DATA.tag_rollup.find(x=>x.tag===tag)||{count:rows.length,pct:0};
+  openDrawer(t().drwTheme, tTag(tag), t().metaCount(tr.count, tr.pct), rows);
+}
+function openSingle(e){ openDrawer(t().drwComment, t().drwFullComment, t().singleSub(e.date, e.likes), [e]); }
+
+// Pills shown on a comment: creator feeling, subject feeling (if any), priority, themes.
+function metaPills(e,maxTags){
+  const subj = e.subject_sentiment && e.subject_sentiment!=='not-expressed'
+    ? `<span class="pill ${SUBJ_PILL[e.subject_sentiment]}" title="${escapeHtml(SUBJ_PHRASE)}">${subjLabel(e.subject_sentiment)} · ${escapeHtml(SUBJ_PHRASE)}</span>` : '';
+  const tags = e.tags.slice(0,maxTags).map(tg=>`<span class="pill">${tTag(tg)}</span>`).join('');
+  return `<span class="pill ${e.creator_sentiment}">${creatorWord(e.creator_sentiment)}</span>${subj}
+    <span class="pill ${e.priority}">${prioWord(e.priority)}</span>${tags}`;
+}
+
+function openDrawer(eyebrow,title,sub,rows){
+  $('#dEye').textContent=eyebrow;
+  $('#dTitle').textContent=title;
+  $('#dSub').textContent=sub;
+  const list=$('#dList'); list.innerHTML='';
+  if(!rows.length){list.appendChild(el('div','empty',t().noHere));}
+  rows.slice(0,80).forEach(e=>{
+    const card=el('div','d-card');
+    card.innerHTML=`<div class="meta">${metaPills(e,3)}</div>
+      <div class="qtxt">${escapeHtml(e.text)}</div>
+      <div class="foot"><span>▲ ${e.likes}</span><span>${e.date||'—'}</span></div>`;
+    list.appendChild(card);
+  });
+  if(rows.length>80){list.appendChild(el('div','csub',t().showing(80, rows.length)));}
+  $('#scrim').classList.add('open'); $('#drawer').classList.add('open');
+}
+function closeDrawer(){$('#scrim').classList.remove('open');$('#drawer').classList.remove('open');}
+$('#scrim').onclick=closeDrawer; $('#drawerClose').onclick=closeDrawer;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer();});
+
+/* ---- explorer ---- */
+let activeFilter='all';
+function buildExplorer(){
+  const filters=$('#filters');
+  // Special cross-cutting filters (two-axis aware) — labels are language-aware; the
+  // subject-negative chip names the actual subject (e.g. "Negative on the economy…").
+  const SPECIAL=[
+    ['all', t().filters.all],
+    ['@creator_pos', t().filters.creatorPos],
+    ['@creator_neg', t().filters.creatorNeg],
+    ['@subject_neg', t().filters.subjectNeg(SUBJ_PHRASE)],
+    ['@high', t().filters.high],
+  ];
+  // Surface chips only when the corpus actually spans both long videos and Shorts.
+  if((DATA.by_surface||[]).length>1){
+    SPECIAL.push(['@long', t().filtLong]);
+    SPECIAL.push(['@short', t().filtShort]);
+  }
+  SPECIAL.forEach(([id,label])=>{
+    const c=el('div','chip'+(id===activeFilter?' active':''),label);
+    c.onclick=()=>{activeFilter=id;[...filters.children].forEach(x=>x.classList.remove('active'));c.classList.add('active');paintList();};
+    filters.appendChild(c);
+  });
+  [...new Set(DATA.tag_rollup.map(x=>x.tag))].forEach(tag=>{
+    const c=el('div','chip'+(tag===activeFilter?' active':''),tTag(tag));
+    c.onclick=()=>{activeFilter=tag;[...filters.children].forEach(x=>x.classList.remove('active'));c.classList.add('active');paintList();};
+    filters.appendChild(c);
+  });
+  paintList();
+}
+function matches(e){
+  switch(activeFilter){
+    case 'all': return true;
+    case '@creator_pos': return e.creator_sentiment==='positive';
+    case '@creator_neg': return e.creator_sentiment==='negative';
+    case '@subject_neg': return e.subject_sentiment==='negative';
+    case '@high': return e.priority==='high';
+    case '@long': return e.surface==='long';
+    case '@short': return e.surface==='short';
+    default: return e.tags.includes(activeFilter);
+  }
+}
+function paintList(){
+  const list=$('#clist'); list.innerHTML='';
+  const rows=DATA.explorer.filter(matches);
+  if(!rows.length){list.appendChild(el('div','empty',t().noMatch));return;}
+  rows.slice(0,200).forEach(e=>{
+    const r=el('div','crow');
+    r.innerHTML=`<div class="meta">${metaPills(e,2)}<span class="likes">▲ ${e.likes}</span></div>
+      <div class="txt">${escapeHtml(e.text)}</div>`;
+    r.onclick=()=>openSingle(e);
+    list.appendChild(r);
+  });
+}
+
+function observe(){
+  // Reveal-on-scroll, made bulletproof. A reveal section must NEVER stay invisible:
+  //  - The old threshold:0.10 could never be met by a section taller than ~10x the
+  //    viewport (the 200-row comments list is ~22,000px), so it stayed opacity:0 forever.
+  //  - Tall sections (≥ the viewport height) are revealed immediately — animating a
+  //    screen-filling block adds nothing and is the exact case the observer can miss.
+  //  - If IntersectionObserver is unavailable, reveal everything outright.
+  const reveal = el => el.classList.add('in');
+  const sections = document.querySelectorAll('.reveal');
+  if(!('IntersectionObserver' in window)){ sections.forEach(reveal); return; }
+  const io = new IntersectionObserver(
+    es => es.forEach(x => { if(x.isIntersecting){ reveal(x.target); io.unobserve(x.target); } }),
+    { threshold: 0, rootMargin: '0px 0px -8% 0px' }
+  );
+  sections.forEach(s => {
+    if(s.getBoundingClientRect().height >= window.innerHeight){ reveal(s); }  // too tall to observe reliably
+    else { io.observe(s); }
+  });
+}
+
+// ── Language: default to the channel's baked language_hint, overridable + remembered. ──
+function initLang(){
+  const def = (DATA && DATA.summary && DATA.summary.language_hint) || 'en';
+  let saved = null;
+  try { saved = localStorage.getItem('dash_lang'); } catch(e){}
+  LANG = (saved==='en'||saved==='ru') ? saved : (def==='ru'?'ru':'en');
+}
+function setLang(lang){
+  if(lang!==LANG){
+    LANG = lang;
+    activeFilter = 'all';           // reset explorer filter (its id labels change per language)
+    try { localStorage.setItem('dash_lang', lang); } catch(e){}
+    render();
+  }
+}
+$('#langEn').onclick=()=>setLang('en');
+$('#langRu').onclick=()=>setLang('ru');
+
+initLang();
+render();
+
+// ── PRD blocks (раз-два-три defence dashboard) — bold VOXEL style, above the detail ──
+try { (function(){
+  const D = DATA||{}, s = D.summary||{}, cl = D.channel_love||{}, icp = D.audience_icp||{};
+  const wot = D.warmth_over_time||[], wf = D.warm_feed||[], heroes = D.heroes||[];
+  const el = document.getElementById('prd'); if(!el) return;
+  const fmt = n => (n==null ? '—' : (''+n).replace(/\B(?=(\d{3})+(?!\d))/g,' '));
+  const esc = t => (t||'').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+  const pc = (v,suf='%') => (v==null ? '—' : v+suf);
+  let nid = 0;
+  const info = txt => { const id='nt'+(nid++); return `<span class="i" data-note="${id}">i</span><div class="note" id="${id}">${txt}</div>`; };
+  const months = wot.filter(w => w.expressed>0);
+  const maxW = Math.max(1, ...months.map(w=>w.warm_pct));
+  const bars = months.map(w=>`<div class="b" style="height:${Math.round(100*w.warm_pct/maxW)}%" title="${w.month}: ${w.warm_pct}% тёплых из ${w.expressed}"></div>`).join('');
+  const feed = wf.slice(0,5).map(q=>`<div class="q">${esc(q.text)}<span class="m">▲ ${fmt(q.likes)}</span></div>`).join('');
+  const heroList = heroes.slice(0,6).map(h=>`<div class="hero"><span>${esc(h.title||h.video_id)}</span><span><b>${h.subject_warm_pct}%</b> тепло · ${fmt(h.comments)} комм.</span></div>`).join('') || '<div class="sub">Пока мало выпусков с явным отношением к герою — наберётся с данными.</div>';
+  const icpTags = (icp.by_tag||[]).map(t=>`<span class="pill">${esc(t.tag)} · ${t.count}</span>`).join('');
+  const brk = (cl.breakdown||[]).map(b=>b.label+' '+b.count).join(', ');
+  el.innerHTML = `
+    <div class="syslabel">RAZ_DVA_TRI <span class="v">//</span> COMMENT_SYSTEM</div>
+    <div class="scale">собрано ${fmt(s.total_collected)} комментариев · содержательных ${fmt(s.meaningful_comments)} — спам и офтоп исключены из тона и тем</div>
+
+    <div class="pcard">
+      <span class="chip">ВЕСОМАЯ_ЦИФРА.EXE</span>
+      <h2 class="pblk">Вовлечённость аудитории ${info('(лайки + комментарии) ÷ просмотры по всем '+fmt(s.videos)+' роликам. Доля зрителей, проявивших активность — стандартный прокси силы медиа. Не уникальные люди: один зритель мог и лайкнуть, и прокомментировать.')}</h2>
+      <div class="row">
+        <div class="kpi"><div class="big">${pc(s.engagement_pct)}</div><div class="sub">вовлечённость по каналу</div></div>
+        <div class="kpi"><div class="big ink">${fmt(s.total_views)}</div><div class="sub">просмотров всего</div></div>
+        <div class="kpi"><div class="big ink">${fmt((s.total_video_likes||0)+(s.total_video_comments||0))}</div><div class="sub">лайков + комментариев</div></div>
+      </div>
+    </div>
+
+    <div class="pcard">
+      <span class="chip">БЛОК_1 — ЛЮБОВЬ К КАНАЛУ</span>
+      <h2 class="pblk">Отношение к каналу ${info('% тёплых считаем среди высказавшихся: позитив ÷ (позитив + негатив + смешанное). Нейтральные в процент не входят. Высказались: '+fmt(cl.expressed)+' из '+fmt(cl.base)+' содержательных. Полная раскладка: '+brk+'. Разметка автоматическая (Gemini), цифры воспроизводятся с допуском.')}</h2>
+      <div class="row">
+        <div class="kpi"><div class="big">${pc(cl.warm_pct)}</div><div class="sub">тёплых о канале</div></div>
+        <div class="kpi"><div class="big ink">${pc(cl.cold_pct)}</div><div class="sub">холодных</div></div>
+        <div class="kpi"><div class="big ink">${cl.warm_per_critical==null?'—':cl.warm_per_critical}</div><div class="sub">тёплых на 1 критичного</div></div>
+      </div>
+      ${months.length ? `<div class="sub" style="margin-top:20px">Как растёт тепло по месяцам</div><div class="bars">${bars}</div>` : ''}
+      ${feed ? `<div class="feed" style="margin-top:16px">${feed}</div>` : ''}
+    </div>
+
+    <div class="pcard">
+      <span class="chip">БЛОК_2 — ГЕРОИ</span>
+      <h2 class="pblk">Выпуски, которые заходят ${info('Ранжируем ролики по теплу к герою выпуска (вторая шкала тона, среди высказавшихся) и объёму комментариев. Берём выпуски, где о герое высказались минимум 3 человека.')}</h2>
+      ${heroList}
+    </div>
+
+    <div class="pcard">
+      <span class="chip">БЛОК_3 — НАША ЦА</span>
+      <h2 class="pblk">Аудитория = предприниматели и маркетологи ${info('Доля содержательных комментариев, где автор проявляет себя как предприниматель/маркетолог (личная бизнес-история, мнение о рынке, упоминание рекламы / Яндекса / Директа / поиска) — хотя бы один признак, без двойного счёта. Это «доля голосов с бизнес-сигналом», а не «доля аудитории»: мы псевдонимны, судим по написанному. База: '+fmt(icp.base)+' содержательных.')}</h2>
+      <div class="row">
+        <div class="kpi"><div class="big">${pc(icp.pct)}</div><div class="sub">пишут как предприниматели / маркетологи</div></div>
+        <div class="kpi"><div class="big ink">${pc(icp.monetization_pct)}</div><div class="sub">упоминают рекламу / Яндекс / Директ / поиск</div></div>
+      </div>
+      ${icpTags ? `<div style="margin-top:12px">${icpTags}</div>` : ''}
+    </div>
+
+    <div class="scale">↓ подробная аналитика ниже</div>
+  `;
+  el.addEventListener('click', e => { const t = e.target.closest('.i'); if(!t) return; const n = document.getElementById(t.dataset.note); if(n) n.classList.toggle('open'); });
+})(); } catch(e){ console.error('PRD block error', e); }
+</script>
+</body>
+</html>
