@@ -2,13 +2,13 @@ name: Collect Основатели comments
 
 # Pulls comments for the Основатели (@osnovately) channel into the write-once raw
 # store. raw data is persisted in a GitHub Actions cache between runs, so each run
-# resumes where the last left off. Run manually via "Run workflow", or on the daily
-# schedule. Widen clients/osnovately/config.json (max_videos / video_ids) to cover
-# more of the channel.
+# resumes where the last left off. Widen clients/osnovately/config.json
+# (max_videos / video_ids) to cover more of the channel.
+#
+# MANUAL ONLY: run it from the Actions tab via "Run workflow". There is no daily
+# schedule, so it never runs (or notifies) on its own.
 on:
   workflow_dispatch: {}
-  schedule:
-    - cron: "0 5 * * *" # daily 05:00 UTC
 
 # Share one lock + one data cache with the publish workflow so they never
 # run at once and corrupt the accumulated raw store.
